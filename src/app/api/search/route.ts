@@ -23,6 +23,7 @@ export async function GET(request: NextRequest) {
         "family",
         "priceTier",
         "popularityScore",
+        "imageUrl",
       ],
     });
     return NextResponse.json(results);

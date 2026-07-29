@@ -13,6 +13,7 @@ const NAV_LINKS = [
   { href: "/clones", label: "Clones" },
   { href: "/layer", label: "Layer" },
   { href: "/guide", label: "Guide" },
+  { href: "/collections/spring-summer-2026", label: "New 2026" },
 ];
 
 export default function MobileNav({ user }: { user: SessionUser | null }) {

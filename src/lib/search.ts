@@ -24,4 +24,5 @@ export interface FragranceDocument {
   sentiment: string | null;
   seasons: string[];
   occasions: string[];
+  imageUrl: string | null;
 }

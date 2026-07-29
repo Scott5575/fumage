@@ -26,6 +26,7 @@ interface SearchHit {
   family: string;
   priceTier: string;
   popularityScore: number | null;
+  imageUrl: string | null;
 }
 
 export default function SearchResults({ initialQuery }: { initialQuery: string }) {
@@ -105,6 +106,17 @@ export default function SearchResults({ initialQuery }: { initialQuery: string }
               href={`/fragrances/${hit.slug}`}
               className="group border border-stone-800 hover:border-stone-600 rounded p-4 transition-colors bg-stone-950/40"
             >
+              {hit.imageUrl && (
+                <div className="aspect-[3/4] mb-3 flex items-center justify-center overflow-hidden rounded bg-stone-900/40">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={hit.imageUrl}
+                    alt=""
+                    loading="lazy"
+                    className="h-full w-full object-contain transition-transform duration-300 group-hover:scale-[1.03]"
+                  />
+                </div>
+              )}
               <p className="text-[10px] uppercase tracking-[0.15em] text-stone-500 mb-1 truncate">
                 {hit.houseName}
               </p>
