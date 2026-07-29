@@ -62,6 +62,12 @@ export default async function Nav() {
           >
             Guide
           </Link>
+          <Link
+            href="/collections/spring-summer-2026"
+            className="text-[10px] uppercase tracking-[0.2em] text-amber-500/70 hover:text-amber-400 transition-colors"
+          >
+            New 2026
+          </Link>
           <form method="get" action="/search" className="flex items-center">
             <input
               type="search"

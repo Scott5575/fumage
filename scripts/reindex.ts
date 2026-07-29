@@ -71,6 +71,7 @@ async function main() {
     sentiment: f.sentiment,
     seasons: f.seasons.map((s) => s.season as string),
     occasions: f.occasions.map((o) => o.occasion as string),
+    imageUrl: f.imageUrl,
   }));
 
   console.log(`Indexing ${documents.length} documents…`);
