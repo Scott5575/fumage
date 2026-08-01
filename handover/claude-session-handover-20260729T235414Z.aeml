@@ -1,0 +1,151 @@
+::document
+id: claude-session-handover-20260729T235414Z
+type: session-handover
+session: 34
+authored_by: Claude Opus 4.8
+timestamp_utc: 2026-07-29T23:54:14Z
+
+---
+
+## Session context
+
+Worked directly on `main` and short-lived feature branches (no worktree this session).
+The session ran end-to-end from a research request to a fully deployed site feature:
+research recent fragrance releases → author + seed 96 catalog entries → backfill their
+images → add search thumbnails and a "Spring–Summer 2026" collection page → merge and
+deploy. Two PRs were opened and both merged to `main`; production is deployed and verified.
+
+---
+
+## What was accomplished
+
+### 1. Research — new masculine/unisex releases (window 2026-05-20 → 2026-07-27)
+
+Swept every house in the library (~200 houses, 818 fragrances at the time) for in-window
+masculine/unisex launches, feminine excluded. Primary source: Now Smell This's dated 2026
+tracker, corroborated per-item via Fragrantica / brand sites / dated press. Arabian houses
+were the hard case (high volume, no published dates) — dated by Fragrantica sequential-ID
+inference (±~2 weeks), documented as such.
+
+- Report: `research/new-masc-unisex-releases-2026-05-20-to-07-27.md` (per-item date,
+  confidence, source URL; borderline + excluded lists; Arabian addendum)
+
+### 2. Catalog push — 96 new entries (818 → 914)
+
+Authored `prisma/data/fragrance_ext_2026_summer.json` (96 full editorial entries matching
+the May-2026 format) and ran the existing seed-merge pipeline (the `fragrance_ext_2026_*`
+glob in `prisma/seed.ts`). Production-seeded and reindexed Meilisearch.
+
+- Breakdown: 32 Western designer/niche singles; 22 exclusive-collection members (Bottega
+  Veneta *Alta* ×10, Prada *Olfactories* ×6, JPG *Les Ateliers Gaultier* ×6); 42
+  Middle-Eastern (Rasasi ×22, Lattafa ×6, Maison Alhambra ×5, Ajmal, Khadlaj, Paris
+  Corner, Widian, Zimaya, Ard Al Zaafaran).
+- `source`/`dataSource` on every entry: `Editorial — Summer 2026 launches (research-sourced…)`.
+  This string is the **collection-membership marker** (see collection page below).
+- Enum caveat: the seed's `CATEGORY_MAP` only maps `designer`/`niche`. Three entries first
+  authored as `"Artisan"` silently fell back to `DESIGNER`; corrected to `"Niche"` in the
+  JSON and patched in the DB. **If you need true ARTISAN/ULTRA_LUXURY categories, extend
+  `CATEGORY_MAP` first.**
+
+### 3. Image backfill — 96/96
+
+Sourced a Fragrantica bottle image for every new entry via the rebuilt pipeline
+(`scripts/backfill-from-candidates.ts` + token-set matcher `scripts/lib/fragrantica-match.ts`).
+Discovery was agent-driven: ~72 Fragrantica URLs already came from the research/enrichment
+agents; ~12 via firecrawl_search; 2 via RivalSearch (after firecrawl rate-limited). Images
+uploaded to Supabase Storage bucket `fragrance-images`, `imageUrl` written, verified real
+(16–33 KB, HTTP 200), reindexed.
+
+- Three entries whose Fragrantica name differs from ours were matched via a tuned
+  candidate `name` (slug still drives the DB write): Frapin → "Orchid Man - The Last Fight"
+  (136123); Maison Margiela → "Lost Eden" (136390); Valentino → "Vendetta Uomo 2026" (137496).
+- `scripts/backfill-from-candidates.ts` and `reindex.ts` require `.env`+`.env.local` sourced
+  (`set -a && . ./.env && . ./.env.local && set +a && …`); they are NOT auto-loaded.
+
+### 4. Site features (PR #4 — merged + deployed)
+
+- **Search thumbnails**: added `imageUrl` to `FragranceDocument` (`src/lib/search.ts`), the
+  reindex document map (`scripts/reindex.ts`), and the `/api/search` `attributesToRetrieve`
+  (it whitelists fields — a doc field alone is not enough). Rendered a bottle thumbnail in
+  `src/app/search/SearchResults.tsx` cards.
+- **Collection page**: `src/app/collections/spring-summer-2026/page.tsx` — server-rendered
+  grid of the 96 (membership = `dataSource contains "Summer 2026 launches"`), thumbnails,
+  `export const revalidate = 3600`. Title "Spring–Summer 2026".
+- **Nav**: "New 2026" link (amber) in `src/components/nav/Nav.tsx` + `MobileNav.tsx`.
+
+---
+
+## Commits / PRs this session (all merged to origin/main)
+
+- **PR #3** — `Summer 2026 launches: 96 masculine/unisex catalog entries` (JSON + research
+  report). Data was already live in prod DB before merge; PR landed the source files.
+- **PR #4** — `Search thumbnails + Spring–Summer 2026 collection page` (7 files). Merged →
+  Vercel production deploy (~70 s). Verified live.
+
+---
+
+## Live-state verification (production, fumage.vercel.app)
+
+- 914 fragrances in prod DB and Meilisearch; the 96 new ones searchable.
+- 96/96 new entries have `imageUrl`; detail pages render images.
+- `/api/search` returns `imageUrl`; search cards show thumbnails.
+- `/collections/spring-summer-2026` → HTTP 200, 96 cards + thumbnails.
+- "New 2026" nav link present (desktop + mobile).
+
+Why the data went live without a deploy but the UI did not: detail pages and `/api/search`
+are runtime/dynamic (query prod DB + Meilisearch per request); the thumbnail rendering, new
+route, and nav link are code and required the PR-#4 deploy.
+
+---
+
+## Data notes / corrections (surfaced during the work)
+
+- **Excluded as not-new / out-of-window**: MFK Cologne pour le Soir & Matin (2009 reissues);
+  Mind Games Mentor (2024) / Lionora (2023); Ajmal Oud Forest (2025); Fragrance World Proud
+  of You (~March).
+- **Maison Margiela Replica Lost Eden**: Fragrantica's own note says "end of August 2026"
+  (my report had ~Jul 2). It is in the catalog with its image; flagged to the user, left in.
+- **Arabian months are ID-inferred** (±~2 weeks); a few late-July Rasasi *Hayaz* items could
+  sit right at the Jul 27 edge.
+- **5 collection members read feminine but are officially unisex** (Fragrantica "for women
+  and men"), included on that basis: Prada Pink Flamboyance & Nylon Noir, JPG Rose Palace,
+  Bottega Bare Morning & Slow Rise. User was told; kept.
+
+---
+
+## Git state (post-merge)
+
+- Branch: `main`, both session PRs merged; feature branches deleted on merge.
+- `catalog-summer-2026-launches` and `feat/search-thumbnails-ss2026-collection` are gone.
+- Local `main` may be behind `origin/main` after the GitHub merges — `git pull` to sync.
+
+---
+
+## Open / carried items
+
+- **PR #2 — "Rebuild fragrance image sourcing"** (`image-backfill-pipeline`, from session 33,
+  2026-06-14) is still OPEN. Its scripts were used this session but it is not this session's
+  work. It carries the rebuilt image pipeline (`backfill-from-candidates.ts`,
+  `prep-unattempted.ts`, `lib/fragrantica-match.ts`, new `reindex`/scripts). Note: `main`
+  now has its own edited `reindex.ts` (imageUrl added) and `fetch-fragrance-images.ts`
+  differs — **merging PR #2 will conflict on `reindex.ts`**; reconcile so `imageUrl` stays
+  in the indexed document.
+- **Nav label** "New 2026" is a placeholder the user may want renamed ("SS 2026", etc.).
+- **Meilisearch master-key rotation** still pending (carried from earlier sessions).
+- Pre-existing backlog (older handovers): custom-domain config; remaining
+  missing-image fragrances; unresolved similar-fragrance name references.
+
+---
+
+## How to continue
+
+1. `git checkout main && git pull` to sync.
+2. Read `research/new-masc-unisex-releases-2026-05-20-to-07-27.md` for the release picture.
+3. Reruns: `npm run search:reindex` (env-sourced) is idempotent and now indexes `imageUrl`.
+   Image backfill for future entries = build `scripts/candidates.json`
+   (`[{slug,name,house,urls[]}]`) → `scripts/backfill-from-candidates.ts` (env-sourced).
+4. If touching PR #2, resolve the `reindex.ts` conflict to preserve `imageUrl`.
+5. Catalog count is 914; membership of the SS-2026 collection is the `dataSource contains
+   "Summer 2026 launches"` marker.
+
+::end-document
